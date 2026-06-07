@@ -1,0 +1,16 @@
+langgraph
+langchain-core
+langchain-openai
+python-dotenv
+sqlalchemy
+piper-tts
+openai-whisper
+moviepy
+google-api-python-client
+google-auth-oauthlib
+google-auth-httplib2
+schedule
+Pillow
+diffusers
+transformers
+torch

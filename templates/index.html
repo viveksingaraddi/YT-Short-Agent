@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube AI Content Factory</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #080c14;
+      --surface: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.08);
+      --accent: #38bdf8;
+      --accent2: #818cf8;
+      --gold: #fbbf24;
+      --green: #22c55e;
+      --red: #f87171;
+      --text: #e2e8f0;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: radial-gradient(rgba(56,189,248,0.05) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Layout ── */
+    .container { max-width: 1300px; margin: 0 auto; padding: 2rem; position: relative; z-index: 1; }
+
+    /* ── Header ── */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 2.5rem;
+    }
+    .logo { display: flex; align-items: center; gap: 1rem; }
+    .logo-icon {
+      width: 48px; height: 48px; border-radius: 14px;
+      background: linear-gradient(135deg, #f43f5e, #7c3aed);
+      display: grid; place-items: center; font-size: 1.5rem;
+    }
+    h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.5px; }
+    h1 span { background: linear-gradient(90deg, #38bdf8, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+    /* ── Trigger Controls ── */
+    .controls {
+      display: flex; gap: 1rem; align-items: center;
+    }
+    .topic-input {
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); border-radius: 10px;
+      padding: 0.6rem 1rem; font-size: 0.9rem; font-family: inherit;
+      width: 280px; outline: none; transition: border 0.2s;
+    }
+    .topic-input:focus { border-color: var(--accent); }
+    .btn {
+      padding: 0.6rem 1.4rem; border-radius: 10px; font-weight: 600;
+      font-size: 0.9rem; cursor: pointer; border: none;
+      font-family: inherit; transition: all 0.2s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      color: #000;
+    }
+    .btn-primary:hover { opacity: 0.85; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+    .btn-auto {
+      background: rgba(251,191,36,0.15); color: var(--gold);
+      border: 1px solid rgba(251,191,36,0.3);
+    }
+    .btn-auto:hover { background: rgba(251,191,36,0.25); }
+    .btn-auto:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── Status Banner ── */
+    .status-banner {
+      display: flex; align-items: center; gap: 1rem;
+      padding: 1rem 1.5rem;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; margin-bottom: 2rem;
+      backdrop-filter: blur(12px);
+    }
+    .status-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--muted); flex-shrink: 0;
+    }
+    .status-dot.active { background: var(--accent); animation: blink 1.2s infinite; }
+    .status-dot.done   { background: var(--green); }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    .status-text { font-size: 0.95rem; font-weight: 500; flex: 1; }
+    .hook-badge {
+      background: rgba(251,191,36,0.12); border: 1px solid rgba(251,191,36,0.25);
+      color: var(--gold); padding: 0.3rem 0.9rem; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 700; letter-spacing: 0.5px;
+      display: none;
+    }
+
+    /* ── Pipeline Steps ── */
+    .pipeline {
+      display: flex; gap: 0.5rem; margin-bottom: 2rem; overflow-x: auto;
+    }
+    .step {
+      flex: 1; min-width: 120px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 1rem;
+      text-align: center; transition: all 0.3s;
+    }
+    .step.active { border-color: var(--accent); background: rgba(56,189,248,0.07); }
+    .step.done   { border-color: var(--green);  background: rgba(34,197,94,0.07); }
+    .step-icon { font-size: 1.4rem; margin-bottom: 0.4rem; }
+    .step-label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
+    .step.active .step-label { color: var(--accent); }
+    .step.done   .step-label { color: var(--green); }
+
+    /* ── Progress Bar ── */
+    .progress-bar-wrap {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 999px; height: 6px; margin-bottom: 2rem; overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      transition: width 0.5s ease; width: 0%;
+    }
+
+    /* ── Main Grid ── */
+    .main-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+
+    /* ── Glass Card ── */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 1.5rem;
+      backdrop-filter: blur(12px);
+    }
+    .card-title {
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 1px;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 1rem;
+    }
+
+    /* ── Script box ── */
+    #script-box {
+      font-size: 0.88rem; line-height: 1.8; color: #94a3b8;
+      max-height: 200px; overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: #1e293b transparent;
+    }
+    audio { width: 100%; margin-top: 1rem; border-radius: 8px; display: none; }
+    audio.show { display: block; animation: fadeUp 0.4s; }
+
+    /* ── Scene Grid ── */
+    .scene-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 0.6rem;
+    }
+    .scene-thumb {
+      position: relative; border-radius: 8px; overflow: hidden;
+      aspect-ratio: 9/16; background: #0f172a;
+      border: 1px solid var(--border); cursor: default;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .scene-thumb:hover { transform: scale(1.04); }
+    .scene-thumb img {
+      width: 100%; height: 100%; object-fit: cover;
+      display: none; transition: opacity 0.4s;
+    }
+    .scene-thumb img.loaded { display: block; }
+    .scene-thumb .scene-loader {
+      position: absolute; inset: 0;
+      display: grid; place-items: center; color: var(--muted);
+      font-size: 0.65rem;
+    }
+    .scene-badge {
+      position: absolute; top: 4px; left: 4px;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+      font-size: 0.55rem; font-weight: 700; letter-spacing: 0.3px;
+      padding: 2px 5px; border-radius: 4px; color: var(--accent);
+      text-transform: uppercase;
+    }
+    .scene-motion {
+      position: absolute; bottom: 4px; right: 4px;
+      font-size: 0.85rem;
+    }
+
+    /* ── Video Player ── */
+    .video-section { margin-top: 0; display: none; }
+    .video-section.show { display: block; animation: fadeUp 0.5s; }
+    video {
+      width: 100%; max-height: 60vh;
+      border-radius: 12px; background: #000;
+      object-fit: contain;
+    }
+    .video-meta {
+      display: flex; gap: 1rem; margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+    .meta-tag {
+      background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.2);
+      color: var(--accent); padding: 0.3rem 0.8rem;
+      border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+    }
+    .meta-tag.gold { background: rgba(251,191,36,0.1); border-color: rgba(251,191,36,0.2); color: var(--gold); }
+    .meta-tag.green { background: rgba(34,197,94,0.1); border-color: rgba(34,197,94,0.2); color: var(--green); }
+    .download-btn {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: linear-gradient(135deg, var(--green), #16a34a);
+      color: #000; padding: 0.6rem 1.4rem; border-radius: 10px;
+      font-weight: 700; text-decoration: none; font-size: 0.9rem;
+      margin-top: 1rem; transition: opacity 0.2s;
+    }
+    .download-btn:hover { opacity: 0.85; }
+
+    /* ── Analytics Table ── */
+    .analytics-table {
+      width: 100%; border-collapse: collapse; margin-top: 1rem;
+      font-size: 0.85rem; text-align: left;
+    }
+    .analytics-table th {
+      color: var(--muted); font-weight: 600; text-transform: uppercase;
+      letter-spacing: 1px; font-size: 0.7rem; padding: 0.8rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .analytics-table td {
+      padding: 0.8rem; border-bottom: 1px solid rgba(255,255,255,0.02);
+      color: var(--text);
+    }
+    .analytics-table tr:hover td { background: rgba(255,255,255,0.03); }
+    .stat-val { font-weight: 700; color: var(--accent); }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🎬</div>
+      <div>
+        <h1><span>YouTube AI</span> Factory</h1>
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Fully Autonomous Content Pipeline</div>
+      </div>
+    </div>
+    <div class="controls">
+      <input id="topic-input" class="topic-input" type="text" placeholder="Override topic (optional)">
+      <button class="btn btn-auto" id="btn-auto" onclick="triggerRun(true)">⚡ Auto Trend</button>
+      <button class="btn btn-primary" id="btn-run" onclick="triggerRun(false)">▶ Generate Video</button>
+    </div>
+  </header>
+
+  <!-- Status Banner -->
+  <div class="status-banner">
+    <div class="status-dot" id="status-dot"></div>
+    <div class="status-text" id="status-text">Idle — Click Generate to start</div>
+    <div class="hook-badge" id="hook-badge"></div>
+  </div>
+
+  <!-- Pipeline Steps -->
+  <div class="pipeline">
+    <div class="step" id="step-0"><div class="step-icon">🧠</div><div class="step-label">Scene Plan</div></div>
+    <div class="step" id="step-1"><div class="step-icon">🎙️</div><div class="step-label">Voice</div></div>
+    <div class="step" id="step-2"><div class="step-icon">🖼️</div><div class="step-label">Images</div></div>
+    <div class="step" id="step-3"><div class="step-icon">👂</div><div class="step-label">Captions</div></div>
+    <div class="step" id="step-4"><div class="step-icon">🎬</div><div class="step-label">Compose</div></div>
+    <div class="step" id="step-5"><div class="step-icon">✅</div><div class="step-label">Complete</div></div>
+  </div>
+
+  <!-- Progress Bar -->
+  <div class="progress-bar-wrap">
+    <div class="progress-bar-fill" id="progress-fill"></div>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="main-grid">
+    <!-- Script Card -->
+    <div class="card">
+      <div class="card-title">📝 Generated Script</div>
+      <div id="script-box">Waiting for script generation...</div>
+      <audio id="audio-player" controls></audio>
+    </div>
+
+    <!-- Scene Grid Card -->
+    <div class="card">
+      <div class="card-title">🖼️ Scene Previews</div>
+      <div class="scene-grid" id="scene-grid">
+        <div style="color:var(--muted);font-size:0.85rem;padding:1rem 0;">
+          Scenes will appear as they download...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Video Section -->
+  <div class="video-section" id="video-section">
+    <div class="card">
+      <div class="card-title">🎥 Final Video</div>
+      <video id="video-player" controls></video>
+      <div class="video-meta" id="video-meta"></div>
+      <a id="download-btn" class="download-btn" download>⬇ Download MP4</a>
+      <button id="upload-btn" class="download-btn" style="background: linear-gradient(135deg, #ef4444, #b91c1c); display: none; border: none; cursor: pointer;" onclick="triggerUpload()">🚀 Upload to YouTube</button>
+    </div>
+  </div>
+
+  <!-- Analytics Section -->
+  <div class="card" style="margin-top: 1.5rem;">
+    <div class="card-title">📊 YouTube Analytics</div>
+    <div style="overflow-x: auto;">
+      <table class="analytics-table" id="analytics-table">
+        <thead>
+          <tr>
+            <th>Actions</th>
+            <th>Video Title</th>
+            <th>Uploaded</th>
+            <th>Views</th>
+            <th>Likes</th>
+            <th>Comments</th>
+            <th>Avg. Duration</th>
+          </tr>
+        </thead>
+        <tbody id="analytics-body">
+          <tr><td colspan="6" style="text-align:center; color:var(--muted);">Loading analytics...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const MOTION_ICONS = { zoom_in:'🔍', zoom_out:'🔎', pan_left:'◀', pan_right:'▶', pan_up:'▲' };
+const SECTION_COLORS = { hook:'#f43f5e', problem:'#fb923c', curiosity:'#a78bfa', reveal:'#38bdf8', cta:'#22c55e' };
+
+let lastStatus = null, renderedScenes = new Set(), pipelineRunning = false;
+
+function setStep(idx, state) {
+  const el = document.getElementById(`step-${idx}`);
+  if (!el) return;
+  el.className = 'step ' + state;
+}
+
+function updatePipelineSteps(data) {
+  const s = data.status || '';
+  const resetAll = () => [0,1,2,3,4,5].forEach(i => setStep(i, ''));
+
+  if (data.video_ready) {
+    [0,1,2,3,4,5].forEach(i => setStep(i, 'done'));
+    document.getElementById('progress-fill').style.width = '100%';
+    return;
+  }
+
+  if (s.includes('scene plan') || s.includes('voice')) {
+    resetAll(); setStep(0, 'active');
+    document.getElementById('progress-fill').style.width = '10%';
+  }
+  if (data.script && !data.voice_ready) {
+    setStep(0,'done'); setStep(1,'active');
+    document.getElementById('progress-fill').style.width = '25%';
+  }
+  if (data.voice_ready && !data.image_ready) {
+    setStep(0,'done'); setStep(1,'done'); setStep(2,'active');
+    const p = data.total_scenes > 0 ? (data.current_scene / data.total_scenes) : 0;
+    document.getElementById('progress-fill').style.width = (25 + p * 30) + '%';
+  }
+  if (data.image_ready && s.includes('Transcribing')) {
+    setStep(0,'done'); setStep(1,'done'); setStep(2,'done'); setStep(3,'active');
+    document.getElementById('progress-fill').style.width = '65%';
+  }
+  if (s.includes('Composing')) {
+    setStep(0,'done'); setStep(1,'done'); setStep(2,'done'); setStep(3,'done'); setStep(4,'active');
+    document.getElementById('progress-fill').style.width = '80%';
+  }
+}
+
+function renderScenes(scenes) {
+  if (!scenes || scenes.length === 0) return;
+  const grid = document.getElementById('scene-grid');
+
+  // First render: clear placeholder and create all thumbnails
+  if (renderedScenes.size === 0 && scenes.length > 0) {
+    grid.innerHTML = '';
+    scenes.forEach(scene => {
+      const thumb = document.createElement('div');
+      thumb.className = 'scene-thumb';
+      thumb.id = `thumb-${scene.id}`;
+      const color = SECTION_COLORS[scene.section] || '#64748b';
+      thumb.innerHTML = `
+        <div class="scene-loader" style="color:${color}">
+          <div style="text-align:center">
+            <div style="font-size:1.2rem">⏳</div>
+            <div style="margin-top:4px;text-transform:uppercase;font-weight:700;font-size:0.6rem;color:${color}">${scene.section}</div>
+          </div>
+        </div>
+        <img id="img-${scene.id}" alt="scene ${scene.id}">
+        <div class="scene-badge" style="color:${color}">${scene.section}</div>
+        <div class="scene-motion">${MOTION_ICONS[scene.motion] || '🎬'}</div>
+      `;
+      thumb.title = scene.narration || '';
+      grid.appendChild(thumb);
+    });
+  }
+
+  // Update images for newly-ready scenes
+  scenes.forEach(scene => {
+    if (scene.image_ready && !renderedScenes.has(scene.id)) {
+      const img = document.getElementById(`img-${scene.id}`);
+      const loader = document.querySelector(`#thumb-${scene.id} .scene-loader`);
+      if (img) {
+        img.src = `/${scene.image_path}?t=${Date.now()}`;
+        img.onload = () => {
+          img.classList.add('loaded');
+          if (loader) loader.style.display = 'none';
+        };
+      }
+      renderedScenes.add(scene.id);
+    }
+  });
+}
+
+async function fetchProgress() {
+  try {
+    const res = await fetch('/api/progress');
+    const data = await res.json();
+
+    // Status banner
+    const dot = document.getElementById('status-dot');
+    const txt = document.getElementById('status-text');
+    const topicPart = data.topic ? `<b style="color:var(--accent)">${data.topic}</b> — ` : '';
+    txt.innerHTML = topicPart + (data.status || 'Idle');
+
+    if (data.video_ready) {
+      dot.className = 'status-dot done';
+      pipelineRunning = false;
+      setBtnsEnabled(true);
+    } else if (data.status && data.status !== 'Idle') {
+      dot.className = 'status-dot active';
+    } else {
+      dot.className = 'status-dot';
+    }
+
+    // Hook badge
+    const hookBadge = document.getElementById('hook-badge');
+    if (data.hook_text) {
+      hookBadge.textContent = `🎣 ${data.hook_text}`;
+      hookBadge.style.display = 'inline';
+    }
+
+    // Pipeline steps
+    updatePipelineSteps(data);
+
+    // Script
+    if (data.script && data.script !== lastStatus) {
+      document.getElementById('script-box').innerText = data.script;
+    }
+
+    // Audio player
+    const audio = document.getElementById('audio-player');
+    if (data.voice_ready && !audio.classList.contains('show')) {
+      audio.src = `/output/voice.mp3?t=${Date.now()}`;
+      audio.classList.add('show');
+    }
+
+    // Scene thumbnails
+    if (data.scenes && data.scenes.length > 0) {
+      renderScenes(data.scenes);
+    }
+
+    // Final video
+    const videoSection = document.getElementById('video-section');
+    const videoEl = document.getElementById('video-player');
+    if (data.video_ready && data.video_path && !videoSection.classList.contains('show')) {
+      const filename = data.video_path.split('/').pop();
+      videoEl.src = `/output/${filename}?t=${Date.now()}`;
+      document.getElementById('download-btn').href = `/output/${filename}`;
+      document.getElementById('upload-btn').style.display = 'inline-flex';
+      document.getElementById('video-meta').innerHTML = `
+        <span class="meta-tag gold">🎣 ${data.hook_text || ''}</span>
+        <span class="meta-tag">${(data.scenes||[]).length} scenes</span>
+        <span class="meta-tag green">✅ Complete</span>
+      `;
+      videoSection.classList.add('show');
+      videoEl.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    lastStatus = data.status;
+  } catch (e) { console.error(e); }
+}
+
+async function fetchAnalytics() {
+  try {
+    const res = await fetch('/api/analytics');
+    const data = await res.json();
+    const tbody = document.getElementById('analytics-body');
+    
+    if (!data.data || data.data.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted);">No videos uploaded yet.</td></tr>';
+      return;
+    }
+
+    let html = '';
+    data.data.forEach(row => {
+      const date = new Date(row.uploaded_at).toLocaleDateString();
+      const title = row.title.length > 40 ? row.title.substring(0, 40) + '...' : row.title;
+      html += `
+        <tr>
+          <td>
+            <button onclick="deleteLog('${row.video_id}')" style="background:var(--red); color:#000; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:0.7rem; font-weight:bold;">🗑 Delete</button>
+          </td>
+          <td>
+            <a href="https://youtube.com/watch?v=${row.video_id}" target="_blank" style="color:var(--text); text-decoration:none;">
+              ${title}
+            </a>
+          </td>
+          <td style="color:var(--muted);">${date}</td>
+          <td class="stat-val">${row.views || 0}</td>
+          <td class="stat-val" style="color:var(--gold);">${row.likes || 0}</td>
+          <td class="stat-val" style="color:var(--green);">${row.comments || 0}</td>
+          <td class="stat-val" style="color:var(--accent2);">${row.avg_view_duration || 0}s</td>
+        </tr>
+      `;
+    });
+    tbody.innerHTML = html;
+  } catch (e) {
+    console.error('Failed to fetch analytics', e);
+  }
+}
+
+async function deleteLog(videoId) {
+  if (!confirm('Are you sure you want to delete this log?')) return;
+  try {
+    const res = await fetch(`/api/logs/${videoId}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (data.status === 'success') {
+      fetchAnalytics();
+    } else {
+      alert('Failed to delete log: ' + data.error);
+    }
+  } catch(e) {
+    alert('Error: ' + e);
+  }
+}
+
+async function triggerRun(autoTrend) {
+  const topicInput = document.getElementById('topic-input');
+  const topic = autoTrend ? '' : topicInput.value.trim();
+  setBtnsEnabled(false);
+  pipelineRunning = true;
+  renderedScenes = new Set();
+  document.getElementById('scene-grid').innerHTML = '<div style="color:var(--muted);font-size:0.85rem;padding:1rem 0;">Scenes will appear as they download...</div>';
+  document.getElementById('video-section').classList.remove('show');
+  document.getElementById('audio-player').classList.remove('show');
+
+  try {
+    const res = await fetch(`/api/run?topic=${encodeURIComponent(topic)}`, { method: 'POST' });
+    const data = await res.json();
+    if (data.status === 'already_running') {
+      alert('Pipeline is already running! Please wait.');
+      setBtnsEnabled(true);
+      pipelineRunning = false;
+    }
+  } catch(e) {
+    alert('Could not connect to server.');
+    setBtnsEnabled(true);
+    pipelineRunning = false;
+  }
+}
+async function triggerUpload() {
+  const btn = document.getElementById('upload-btn');
+  btn.innerHTML = "Uploading... ⏳";
+  btn.style.opacity = 0.5;
+  btn.disabled = true;
+  
+  try {
+    const res = await fetch('/api/upload', { method: 'POST' });
+    const data = await res.json();
+    alert("Upload triggered: " + data.message);
+  } catch (err) {
+    alert("Error triggering upload: " + err);
+    btn.innerHTML = "🚀 Upload to YouTube";
+    btn.style.opacity = 1;
+    btn.disabled = false;
+  }
+}
+
+function setBtnsEnabled(enabled) {
+  document.getElementById('btn-run').disabled = !enabled;
+  document.getElementById('btn-auto').disabled = !enabled;
+}
+
+setInterval(fetchProgress, 500);
+setInterval(fetchAnalytics, 30000); // refresh analytics every 30s
+fetchProgress();
+fetchAnalytics();
+</script>
+</body>
+</html>
